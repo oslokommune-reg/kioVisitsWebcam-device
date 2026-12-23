@@ -55,10 +55,14 @@ Description=Startup procedure (kioVisitsWebcam)
 After=network-online.target docker.service
 Wants=network-online.target
 Requires=docker.service
+# Keep retrying if startup.sh fails (e.g. git clone without network)
+StartLimitIntervalSec=0
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
+Restart=on-failure
+RestartSec=120
 User=kioVisitsWebcam
 Group=kioVisitsWebcam
 Environment=HOME=/home/kioVisitsWebcam
@@ -74,18 +78,15 @@ EOF
 # 2) Reload og restart
 sudo systemctl daemon-reload
 sudo systemctl enable kioVisitsWebcam-startup
-sudo systemctl restart kioVisitsWebcam-startup
+# --no-block: do not wait for startup.sh (git clone + docker build can take
+# many minutes, and a failure there must not abort this script under set -e).
+# Follow it with: journalctl -u kioVisitsWebcam-startup -f
+sudo systemctl start --no-block kioVisitsWebcam-startup
 
-# 3) Verifiser at det er riktig nå
-systemctl show -p User -p Group -p Type kioVisitsWebcam-startup
-sudo journalctl -u kioVisitsWebcam-startup -n 80 --no-pager
+systemctl show -p User -p Group -p Type -p Restart kioVisitsWebcam-startup
 
-
-# ------------------------------------------------------------
-# Daily reboot fallback (same pattern as miljøstasjon)
-# ------------------------------------------------------------
-echo "Setting up daily reboot..."
-(crontab -l 2>/dev/null; echo "0 2 * * * /sbin/shutdown -r now") | crontab -
+# No daily reboot cron job: as a non-root user it never worked, and devices
+# are power-cycled via remote relays instead.
 
 # # Get Teamviewer ID from file
 # source ./home/${USER}/teamviewer.env

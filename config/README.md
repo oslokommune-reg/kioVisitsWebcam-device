@@ -1,4 +1,4 @@
-# Miljostasjon image builder
+# kioVisitsWebcam image builder
 
 ## Usage
 
@@ -23,7 +23,7 @@ Paste this into wsl terminal:
 set -euo pipefail
 
 # --- Paths (adjust only if your Windows path changes) ---
-WIN_REPO="/mnt/c/Users/REG291812/OneDrive - Oslo kommune/Kode/GitHub/kioVisitsWebcam-device"
+WIN_REPO="/mnt/c/Users/REG291812/OneDrive/OneDrive - Oslo kommune/Kode/GitHub/kioVisitsWebcam-device"
 WSL_ROOT="$HOME/kio-build"
 WSL_REPO="$WSL_ROOT/kioVisitsWebcam-device"
 
@@ -101,7 +101,34 @@ echo "Image copied to: $OUT_IMG"
 
 
 
-use Raspberry Pi imager V1.9 (not 2) and edit hostname to an unused one, see created_hostnames.txt.
+The build uses the files in the Windows working copy (rsync above), so check
+out the branch you want to build there first.
+
+## Writing cards
+
+Use Raspberry Pi Imager v1.9 (not 2). In OS customisation set only:
+- hostname: an unused one, see created_hostnames.txt (add it there)
+- Wi-Fi network and password, if the device will use Wi-Fi
+
+Do NOT set username/password: the image already has the user kioVisitsWebcam
+(the pi user is deleted). The image disables the first-boot setup wizard
+(piwiz); without that, the Pi starts in the wizard with an empty user list.
+
+First boot installs Docker and TeamViewer, clones the repo and builds the app
+(10-20 minutes). Follow it with `journalctl -u kioVisitsWebcam-startup -f`.
+
+## What keeps devices up to date
+
+- App code (`main/`, Dockerfiles, docker-compose.yml) is pulled from git by
+  startup.sh on every boot.
+- `config/scripts/*` (startup.sh etc.) is copied to `~/scripts` on every boot
+  by the host-sync container, so it takes effect from the boot after a pull.
+- `config/host/apply_host_config.sh` runs on every boot (Wi-Fi power save off,
+  capped persistent journal, startup service retries on failure).
+- Only what sdm does (users, wizard, packages, fstab) needs a new image.
+
+Logs: `docker logs prod` or `journalctl CONTAINER_NAME=prod`; startup:
+`journalctl -u kioVisitsWebcam-startup`.
 
 
 ## Enabling easy access in Teamviewer

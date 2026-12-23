@@ -17,6 +17,7 @@ sudo sdm --customize kioVisitsWebcam-pi.img \
     --extend --xmb 2048 \
     --plugin user:"adduser=kioVisitsWebcam|password=$DEVICE_PWD" \
     --plugin user:"deluser=pi" \
+    --plugin disables:"piwiz|bluetooth" \
     --plugin bootconfig:"section=[all]|arm_freq=900|arm_freq_max=900" \
     --plugin raspiconfig:"boot_behavior=B4" \
     --plugin L10n:"keymap=no|locale=en_US.UTF-8 UTF-8|timezone=Europe/Oslo" \
@@ -32,3 +33,21 @@ sudo sdm --customize kioVisitsWebcam-pi.img \
     --expand-root \
     --regen-ssh-host-keys \
     --restart
+
+# Pi Imager changes the PARTUUID in the MBR but does not update fstab.
+# The UUID sits in the file system and is kept by Pi Imager, so use that.
+# (From miljostasjon-device.)
+echo "Converting fstab from PARTUUID to UUID..."
+LOOP_FIX=$(sudo losetup --show -fP kioVisitsWebcam-pi.img)
+BOOT_UUID=$(sudo blkid -s UUID -o value "${LOOP_FIX}p1")
+ROOT_UUID=$(sudo blkid -s UUID -o value "${LOOP_FIX}p2")
+sudo mkdir -p /mnt/fstab_fix
+sudo mount "${LOOP_FIX}p2" /mnt/fstab_fix
+sudo sed -i \
+    -e "s|PARTUUID=[a-f0-9]\{8\}-01|UUID=${BOOT_UUID}|" \
+    -e "s|PARTUUID=[a-f0-9]\{8\}-02|UUID=${ROOT_UUID}|" \
+    /mnt/fstab_fix/etc/fstab
+echo "fstab updated:"
+cat /mnt/fstab_fix/etc/fstab
+sudo umount /mnt/fstab_fix
+sudo losetup -d "${LOOP_FIX}"

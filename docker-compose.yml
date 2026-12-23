@@ -3,19 +3,27 @@ services:
     build:
       context: ./
       dockerfile: prod.Dockerfile
+    image: kiovisitswebcam-device-prod
     container_name: prod
     restart: always
+    # privileged gives the container every device that exists when it starts
+    # (/dev/video0, /dev/ttyUSB0, /dev/ttyUSB1 ...). No "devices:" list: Docker
+    # refuses to start the container if a listed device is missing (camera
+    # without Arduino, unplugged USB cable). If a sensor port is missing, the
+    # app exits and Docker restarts it until the device is back.
     privileged: true
+    # init: forwards SIGTERM to python (PID 1 ignores it otherwise)
+    init: true
+    # journald, not a file driver: a hard power cut can leave a torn record in
+    # Docker's own log files, after which `docker logs` stops reading. journald
+    # survives cuts and is capped (config/host/journald-kiovisitswebcam.conf).
+    # Read: docker logs prod  or  journalctl CONTAINER_NAME=prod
     logging:
+      driver: journald
       options:
-        max-size: 20m
+        tag: "{{.Name}}"
     volumes:
       - /home/kioVisitsWebcam/dev_persistent_storage:/home/pi/Desktop
-
-    devices:
-      - /dev/video0:/dev/video0
-      - /dev/ttyUSB0:/dev/ttyUSB0
-      - /dev/ttyUSB1:/dev/ttyUSB1
     env_file:
       - /home/kioVisitsWebcam/prod.env
     environment:
@@ -36,6 +44,20 @@ services:
       - DEV_API_GATEWAY_SENSOR_URL=${DEV_API_GATEWAY_SENSOR_URL}
 
     command: python3 main.py
+
+  # Engangsjobb ved hver oppstart: kopierer config/scripts ut til verten
+  # (~/scripts), så endringer i startup.sh o.l. når alle enheter via git,
+  # uten å lage nytt image. Se config/scripts/sync_host_files.sh.
+  host-sync:
+    image: kiovisitswebcam-device-prod
+    pull_policy: never
+    container_name: host-sync
+    restart: "no"
+    volumes:
+      - ./config/scripts:/repo_scripts:ro
+      - ..:/repo_parent
+      - ../..:/repo_grandparent
+    entrypoint: ["sh", "/repo_scripts/sync_host_files.sh"]
 
   # dev:
   #   build:

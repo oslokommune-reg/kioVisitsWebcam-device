@@ -1,5 +1,6 @@
 # Use an official Python runtime as a parent image
-FROM python:3.11
+# Locked to Debian bookworm, so a rebuild can not silently switch base system
+FROM python:3.11-bookworm
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg libsm6 libxext6 \

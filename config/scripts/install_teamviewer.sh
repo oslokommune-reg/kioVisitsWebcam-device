@@ -36,7 +36,14 @@ if ! is_teamviewer_installed; then
 
     # Download TeamViewer DEB package
     echo "Performing wget for teamviewer host download..."
-    sudo wget https://download.teamviewer.com/download/linux/teamviewer-host_armhf.deb
+    # Retry: on first boot the network may not be ready yet, and without
+    # TeamViewer there is no remote access to the device.
+    for attempt in 1 2 3 4 5 6 7 8 9 10; do
+        sudo wget -q -O teamviewer-host_armhf.deb \
+            https://download.teamviewer.com/download/linux/teamviewer-host_armhf.deb && break
+        echo "Download failed (attempt $attempt), retrying in 30 s..."
+        sleep 30
+    done
 
     # Install TeamViewer
     echo "Running dpkg on downloaded package..."
